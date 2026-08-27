@@ -1,6 +1,6 @@
 # Command Reference
 
-Fifteen commands, listed in workflow order. Each is a skill in the plugin; `/n8-help` prints a live version of this list annotated with your project's current state.
+Sixteen commands, listed in workflow order. Each is a skill in the plugin; `/n8-help` prints a live version of this list annotated with your project's current state.
 
 ## Setup
 
@@ -54,3 +54,6 @@ Builds a project-specific skill into the repo's own `.claude/skills/` — ground
 
 ### `/n8-help`
 The command list, live, annotated with what's done, what's next, and what doesn't apply to your project — bracketed by the reminder that `/n8-stat` always knows where you are.
+
+### `/n8-feedback`
+Feeds a learning about the plugin itself back upstream. When a skill's instructions failed, misled, or were silent on something, this packages it as a `field-report` issue on the plugin repo — written generically from the first word (the skill's text is quotable; your project's specifics never appear), deduped by fingerprint against existing reports, and shown to you **complete and verbatim** before anything is sent. Nothing files without your explicit approval in that session — it posts under your own GitHub account — and declining still saves the learning to your project's `.n8/memory/`. This loop is how the plugin improves: every project's stumbles become everyone's fixes.

@@ -53,6 +53,10 @@ When any session — inside the workflow or not — changes something the plan a
 
 Milestone PRs merge continuously, so `main` is always the integrated, CI-green state. `/n8-release` stamps a verified commit with a tag, generates notes from the merged PR titles (which carry their issue numbers for exactly this reason), and watches whatever your CI wired to tags — a production deploy, a package publish, or nothing. Preconditions are hard: contributing milestones verified-closed, CI green, no open confirmed bugs. Releases never happen unasked.
 
+## The feedback loop
+
+The skills got good by having their failures fed back in — the live-test rounds alone fixed about sixty defects. `/n8-feedback` keeps that loop open from every project: a session that hits a skill defect offers to file it upstream, sanitized of everything project-specific and previewed in full before your explicit approval sends it. The plugin repo's `field-report` issues are the queue the skills improve from.
+
 ## Design record
 
 Every decision above — and the alternatives that were considered and rejected, with reasons — is written down in [SPEC.md](https://github.com/nathanpond/n8SDLC-Skills/blob/main/SPEC.md). If you change a behavior, change the record.
