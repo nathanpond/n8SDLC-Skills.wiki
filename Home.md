@@ -4,9 +4,9 @@ n8SDLC is a Claude Code plugin that runs a complete software development lifecyc
 
 ## Where things stand
 
-The plugin is at **v0.1.0** and young. All fifteen commands have been exercised for real — the full pipeline (init → roadmap → plan → exec → verify → audit → release) ran end to end on live test repos, and a dedicated drift test proved the replan loop — but it has not yet been used on a long-lived production project. Expect rough edges; the skills improve every time one is found (roughly sixty defects were found and fixed during live testing alone).
+The plugin is at **v0.4.0**. All sixteen commands have been exercised for real — the full pipeline (init → roadmap → plan → exec → verify → audit → release) ran end to end on live test repos, and a dedicated drift test proved the replan loop — but it has not yet been used on a long-lived production project. Expect rough edges; the skills improve every time one is found (roughly sixty defects were found and fixed during live testing alone). The feedback loop has since run for real: seven `field-report` issues from one project's first milestones became `0.3.0` — verification gates that can actually fail, a `docs` audit area, cold-testing as a gate for project skills — and `0.4.0` turned planning's interrogation from advice into a gated sequence. Both were cold-tested before landing by fresh agents that read only the skill text and tried to follow it.
 
-There are three paths that have had little or no real exercise: adopting the plugin into a repo with an existing homegrown workflow (the init conflict scan), routing security findings through draft advisories, and the human-driven `--testplan` verification flow.
+There are four paths that have had little or no real exercise: adopting the plugin into a repo with an existing homegrown workflow (the init conflict scan), routing security findings through draft advisories, the human-driven `--testplan` verification flow, and re-planning a milestone that already has stories (`/n8-plan M<N>` on planned work — the `0.4.0` gates were tested on fresh plans only).
 
 ## Reading guide
 

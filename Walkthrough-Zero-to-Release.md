@@ -1,6 +1,6 @@
 # Walkthrough: Zero to Release
 
-This isn't a hypothetical — it's the record of a real run. During live testing, the entire workflow was executed on a throwaway project, and everything below links to the actual issues, pull requests, and release it produced in [nathanpond/n8sdlc-live-test](https://github.com/nathanpond/n8sdlc-live-test). (A second repo, [n8sdlc-replan-test](https://github.com/nathanpond/n8sdlc-replan-test), exercised the drift-repair loop — that story is at the end.)
+This isn't a hypothetical — it's the record of a real run, on `0.1.0`. Planning has since gained the outcomes list, the two-round interrogation and the executor simulation (`0.4.0`), so a run today asks more before it creates anything; the shape of the pipeline below is unchanged. During live testing, the entire workflow was executed on a throwaway project, and everything below links to the actual issues, pull requests, and release it produced in [nathanpond/n8sdlc-live-test](https://github.com/nathanpond/n8sdlc-live-test). (A second repo, [n8sdlc-replan-test](https://github.com/nathanpond/n8sdlc-replan-test), exercised the drift-repair loop — that story is at the end.)
 
 The project: **linkring**, a deliberately tiny zero-runtime-dependency TypeScript CLI that manages a bookmarks file. Small on purpose — the workflow, not the app, was the point.
 
