@@ -63,6 +63,10 @@ Milestone PRs merge continuously, so `main` is always the integrated, CI-green s
 
 The skills got good by having their failures fed back in — the live-test rounds alone fixed about sixty defects. `/n8-feedback` keeps that loop open from every project: a session that hits a skill defect offers to file it upstream, sanitized of everything project-specific and previewed in full before your explicit approval sends it. The plugin repo's `field-report` issues are the queue the skills improve from.
 
+## Every command ends on a Next line
+
+Since `0.5.0`, every workflow command's final line is one explicit, runnable recommendation — `➡ Next: /n8-exec M1` — with the reasoning in the sentence above it and nothing after it. The line does two jobs. Claude Code generates its own grayed-out "next prompt" suggestion after each response by reading the transcript, and a plugin cannot set that suggestion directly; a bare, final, unambiguous command is the strongest hint the plugin can give it, so that Tab accepts the right thing. And when Claude Code makes no suggestion — it skips a cold prompt cache, an error response, plan mode, and sessions near a usage limit — the same line is a single copy-pasteable command rather than a recommendation buried in prose. `/n8-stat` has always ended this way; the other nine commands with a fixed follow-on (init, map, roadmap, plan, exec, verify, replan, release, audit) now do too.
+
 ## Design record
 
 Every decision above — and the alternatives that were considered and rejected, with reasons — is written down in [SPEC.md](https://github.com/nathanpond/n8SDLC-Skills/blob/main/SPEC.md). If you change a behavior, change the record.

@@ -38,7 +38,7 @@ Tags a verified commit on main and produces the GitHub release. Preconditions: c
 ## Anytime
 
 ### `/n8-stat`
-Where you are, live from GitHub: a per-milestone planned/executed/verified table, an Attention section (blocked issues with their actual questions inline, drift warnings, failed verifications, triage pile-ups) that appears only when something needs you, and the single most useful next command.
+Where you are, live from GitHub: a per-milestone planned/executed/verified table, an Attention section (blocked issues with their actual questions inline, drift warnings, failed verifications, triage pile-ups) that appears only when something needs you, and the single most useful next command. Like every workflow command since `0.5.0`, it ends on one bare `➡ Next: /n8-…` line: the strongest hint the plugin can give Claude Code's Tab-to-accept prompt suggestion, and a one-line copy/paste when no suggestion appears.
 
 ### `/n8-file`
 Quick capture. One minute: duplicate check, find the code anchor, file with `needs-triage`, reply with the number, back to what you were doing. The next planning pass triages it.
