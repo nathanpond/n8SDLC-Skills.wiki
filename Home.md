@@ -1,18 +1,64 @@
 # n8SDLC
 
-n8SDLC is a Claude Code plugin that runs a complete software development lifecycle on top of GitHub Issues: describe what you want, get a fully planned backlog, let the agent execute it milestone by milestone, and have the results adversarially verified, audited, and released. It exists because coding agents are excellent at doing and unreliable at remembering, sequencing, and finishing — the workflow supplies the memory, the sequence, and the definition of finished.
+**n8SDLC is a plugin for Claude Code that runs a whole software project for you, from idea to release, using GitHub Issues as the plan.**
 
-## Where things stand
+You describe what you want. It then:
 
-The plugin is at **v0.7.0**. The sixteen commands that predate 0.7 have all been exercised for real — the full pipeline (init → roadmap → plan → exec → verify → audit → release) ran end to end on live test repos, and a dedicated drift test proved the replan loop — but it has not yet been used on a long-lived production project. Expect rough edges; the skills improve every time one is found (roughly sixty defects were found and fixed during live testing alone). The feedback loop has since run for real: seven `field-report` issues from one project's first milestones became `0.3.0` — verification gates that can actually fail, a `docs` audit area, cold-testing as a gate for project skills — `0.4.0` turned planning's interrogation from advice into a gated sequence, and `0.5.0` made every command end on a single explicit `➡ Next:` command line — a hint to Claude Code's prompt suggestion and a copy-pasteable fallback when it offers none. Both were cold-tested before landing by fresh agents that read only the skill text and tried to follow it. `0.6.0` made `/n8-exec` resolve third-party versions before pinning them. `0.7.0` added three things. `/n8-subs` lists everything a session has running in the background, and a set of rules keeps background tasks from hanging silently. `/n8-upgrade`, with a session-start check, brings existing projects up to the installed version. And a delivery baseline lets projects that already ship skip or shrink the infrastructure and CI milestones. It also started a regression suite: script tests in CI, and `claude plugin eval` cases.
+1. **Plans** it into small, well-defined pieces of work
+2. **Builds** them, milestone by milestone, with the AI agent writing the code and tests
+3. **Checks** the work skeptically, separately from the builder
+4. **Audits** the whole codebase for security, quality and accessibility problems
+5. **Releases** it
 
-There are four paths that have had little or no real exercise: adopting the plugin into a repo with an existing homegrown workflow (the init conflict scan), routing security findings through draft advisories, the human-driven `--testplan` verification flow, and re-planning a milestone that already has stories (`/n8-plan M<N>` on planned work — the `0.4.0` gates were tested on fresh plans only). The 0.7 additions add four more. The delivery baseline and the reworked roadmap questioning were tested live but read-only, against a clone of the demo repo, so they've never created milestones. `/n8-upgrade` has been exercised only through its session-start hook. `/n8-subs` has been tested only as its process sweep, never on a real session's stuck tasks. And most of the new eval cases can't run on the maintainer's machine yet.
+**Why it exists:** AI coding agents are very good at *doing* work, and unreliable at *remembering*, *sequencing* and *finishing* it. n8SDLC supplies those three things: a written plan, a fixed order of steps, and a clear definition of "done".
 
-## Reading guide
+> **If you only remember one thing:** `/n8-stat` always tells you where your project is and what to run next. It only reads, so it's safe to run any time.
 
-- **[How n8SDLC Works](How-n8SDLC-Works)** — the design: why GitHub is the only source of truth, how autonomous execution stays honest, how drift gets caught and repaired.
-- **[Command Reference](Command-Reference)** — all fifteen commands, what each does and when.
-- **[Walkthrough: Zero to Release](Walkthrough-Zero-to-Release)** — a real project run through the whole workflow, with links to the actual issues, PRs, and release it produced.
+---
+
+## Where things stand (v0.7.0)
+
+**What's proven**
+- 16 of the 18 commands (all except the new `/n8-subs` and `/n8-upgrade`) have been used for real, on live test projects.
+- The full pipeline (plan → build → check → audit → release) has run end to end.
+- About 60 problems were found and fixed during that live testing.
+
+**What's not proven yet**
+- It hasn't been used on a long-running production project. Expect rough edges.
+- Some paths have had little or no real use:
+  - Adopting n8SDLC into a project that already has its own homegrown workflow
+  - Sending security findings to private "draft advisories" instead of public issues
+  - The human-led test-plan mode of `/n8-verify`
+  - Re-planning a milestone that already has stories
+  - **New in 0.7:**
+    - Skipping infrastructure/CI for existing projects, and the new roadmap questions: tried on a real repo, but without letting them change anything
+    - `/n8-upgrade`: only its "time to upgrade" reminder has been tried
+    - `/n8-subs`: only its process check has been tried, not a real stuck task
+
+**Recent versions**
+
+| Version | What changed |
+|---|---|
+| **0.7.0** | `/n8-subs` shows everything running in the background. `/n8-upgrade` brings projects up to date after a plugin update. Existing projects no longer rebuild CI they already have. `/n8-roadmap` asks one topic at a time. A regression test suite started. |
+| 0.6.0 | Builds look up current versions of third-party tools instead of writing them from memory. |
+| 0.5.0 | Every command ends with one clear `➡ Next:` line. |
+| 0.4.0 | Planning's questions became a required sequence, tested by a fresh agent. |
+| 0.3.0 | Checks were redesigned so they can genuinely fail ([why](How-n8SDLC-Works#6-a-check-only-counts-if-it-could-have-failed)). A docs audit was added. Custom project skills must pass a test by a fresh agent before use. |
+
+Full notes: [Releases](https://github.com/nathanpond/n8SDLC-Skills/releases)
+
+---
+
+## Start here
+
+| Page | Read it if you want to… |
+|---|---|
+| **[How n8SDLC Works](How-n8SDLC-Works)** | understand the ideas, and why each step exists |
+| **[Command Reference](Command-Reference)** | look up what a command does and when to use it |
+| **[Walkthrough: Zero to Release](Walkthrough-Zero-to-Release)** | see a real project go through every step, with links |
+| **[Glossary](Glossary)** | decode a term (epic, milestone, PR, CI…) |
+
+---
 
 ## Install
 
@@ -21,6 +67,12 @@ claude plugin marketplace add nathanpond/n8SDLC-Skills
 claude plugin install n8sdlc@n8sdlc-skills
 ```
 
-Needs the `gh` CLI (2.94.0+) authenticated. Per-project install and prerequisites are covered in the [README](https://github.com/nathanpond/n8SDLC-Skills#install).
+- **Needs:** the [GitHub CLI](https://cli.github.com) (`gh`, version 2.94.0 or newer), logged in with `gh auth login`.
+- **Recommended:** the context7 MCP server, which lets planning check current documentation.
+- **Per-project install** (so everyone who opens the repo gets it): see the [README](https://github.com/nathanpond/n8SDLC-Skills#install).
 
-If you only remember one thing: **`/n8-stat` always tells you where you are and what to run next.** It only reads — run it whenever you're lost.
+## Updating
+
+1. Run `claude plugin update n8sdlc@n8sdlc-skills`, then restart Claude Code.
+2. Open a session in each n8SDLC project. It will suggest **`/n8-upgrade`**.
+3. Run it. It shows what's new and offers the project-side changes the new version needs, applied only when you approve.

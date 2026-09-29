@@ -1,59 +1,277 @@
 # Command Reference
 
-Sixteen commands, listed in workflow order. Each is a skill in the plugin; `/n8-help` prints a live version of this list annotated with your project's current state.
+All 18 commands, in the order you'd normally use them. Type them into Claude Code.
+
+> Lost? **`/n8-stat`** tells you where you are and what to run next. **`/n8-help`** shows this list, marked up for your project.
+
+## At a glance
+
+| Stage | Command | One line |
+|---|---|---|
+| **Setup** | [`/n8-init`](#n8-init) | Set up a project for n8SDLC |
+| | [`/n8-map`](#n8-map) | Study and document an existing codebase |
+| **Planning** | [`/n8-roadmap`](#n8-roadmap) | Agree on the product: big features and phases |
+| | [`/n8-plan`](#n8-plan) | Break a phase into precise, buildable stories |
+| | [`/n8-replan`](#n8-replan) | Fix plans that went out of date |
+| **Building** | [`/n8-exec`](#n8-exec) | Build a phase, unattended |
+| | [`/n8-verify`](#n8-verify) | Check the work really does what was asked |
+| | [`/n8-audit`](#n8-audit) | Sweep the whole codebase for problems |
+| | [`/n8-release`](#n8-release) | Publish a version |
+| **Anytime** | [`/n8-stat`](#n8-stat) | Where am I, and what's next? |
+| | [`/n8-subs`](#n8-subs) | What's running in the background? |
+| | [`/n8-file`](#n8-file) | Jot down a bug or idea in a minute |
+| | [`/n8-debug`](#n8-debug) | Track down a bug methodically |
+| | [`/n8-wiki`](#n8-wiki) | Bring the project wiki up to date |
+| | [`/n8-skill`](#n8-skill) | Build a custom skill for this project |
+| | [`/n8-upgrade`](#n8-upgrade) | Update a project after a plugin update |
+| | [`/n8-help`](#n8-help) | List the commands |
+| | [`/n8-feedback`](#n8-feedback) | Report a problem with the plugin itself |
+
+**About the arguments:** milestone commands accept one milestone (`M1`), several (`M1,M2`), or all of them (`*`).
+
+---
 
 ## Setup
 
 ### `/n8-init`
-The first command in any project. Detects or scaffolds the shell project (first-class support: .NET, TypeScript/Node, Python, Unity, Flutter; anything else handled generically), initializes git and wires the GitHub remote you supply (it never creates repos for you), creates the label set and `area:*` labels derived from your directory structure, installs typed issue forms, checks/seeds the wiki (optional — opting out is respected everywhere), enables security features on public repos (Dependabot, CodeQL, secret scanning, private vulnerability reporting, a PR-required ruleset on main), asks how security findings should be logged (public issues vs. maintainer-only draft advisories), writes the `.n8/` state directory, and installs the CLAUDE.md section that powers drift capture. On a repo with an existing homegrown workflow, it scans for conflicts first, harvests anything valuable, and removes only what you approve, item by item.
+**For:** setting up a project. Always the first command.
+
+**What it does:**
+- Creates a starter project if the folder is empty. It fully supports .NET, TypeScript/Node, Python, Unity and Flutter, and handles others more generally.
+- Sets up git and connects the GitHub repo **you** created (it never creates repos for you)
+- Creates labels, including `area:` labels named after the parts of your project (e.g. `area:api`), and forms for filing issues
+- Sets up the wiki, or respects your choice not to use one
+- On public repos, turns on GitHub's security features:
+  - alerts for known-vulnerable dependencies, with automatic update PRs (Dependabot)
+  - automatic scanning of the code for security bugs
+  - blocking of passwords and keys accidentally committed
+  - a rule that every change goes through a pull request
+- Asks where security findings should go: public issues, or private "draft advisories" only maintainers can see
+- Writes the `.n8/` folder and adds instructions to the project's `CLAUDE.md`
+
+**Good to know:** if the project already has its own workflow, init looks for conflicts first, saves anything valuable, and removes only what you approve, one item at a time.
 
 ### `/n8-map`
-For existing codebases, between init and roadmap (or mid-project after big changes). Four parallel agents document the stack, architecture, conventions, and concerns directly into the wiki (or `docs/codebase/` when the wiki is opted out), written prescriptively for future executor agents — file paths, patterns with real code excerpts, current state only. Concerns are verified (behavioral claims must be demonstrated, not inferred) and filed as backlog issues with your approval, so existing debt competes for milestones alongside new features.
+**For:** existing codebases. Run it after init and before the roadmap, or mid-project after big changes.
+
+**What it does:**
+- Four agents study the code in parallel and write seven pages covering the tech stack, architecture, coding conventions, testing, and known problems.
+- The pages are written as instructions for future builders, with file paths and real code examples.
+- Known problems are checked, then filed as issues with your approval.
+- **Checks your existing CI and deployment** against evidence (see [How it works §8](How-n8SDLC-Works#8-existing-projects-what-already-works-counts)), so the roadmap can skip or shrink the infrastructure and CI milestones.
+
+---
 
 ## Planning
 
 ### `/n8-roadmap`
-You describe the goal, features, and acceptance criteria; it asks what's genuinely open — including where the app deploys, what CI looks like, and which project invariants matter — then creates epics (with epic-level AC only) and the milestone skeleton: M0 Infrastructure first, CI early, feature milestones, and an Audit milestone always last.
+**For:** agreeing on what the product is, before any detailed planning.
 
-### `/n8-plan M0` · `/n8-plan M1,M2` · `/n8-plan *`
-Granular planning, run as a fixed sequence of turns. Writes the milestone's **outcomes** first — five to ten user-observable truths you confirm before any story exists — enumerates the milestone's surface (a spec's elements, or for infrastructure and CI the roadmap's own environments, triggers, gates and guards), then asks **round one**. From the drafted stories, a fresh agent per story lists every decision the issue leaves open (the **executor simulation** — the "implementable from the issue alone" bar, tested by a reader who can't know what the planner meant); those become **round two**. A fresh coverage checker then reports items and outcomes no story owns. Only then does it create stories (vertical slices with testable AC, a must-haves contract, a test plan, and a Demo script where a human will verify), subtasks only where the *how* genuinely needs prescribing, spikes where a question needs investigation before commitment, and the dependency graph. Presents the full breakdown and the coverage map for your approval before creating anything; on a milestone that already has stories, the existing set is the starting slate and only the delta is presented. Afterward it analyzes the whole plan and suggests specialized audit emphases and project-specific skills worth building.
+**What happens:**
+1. You describe the goal, the features, and what success looks like.
+2. It asks **one topic at a time** (up to four questions per turn): users and success, scope, non-functional needs, deployment and CI, the project's unbreakable rules, and anything already open on GitHub.
+3. It shows the complete proposed roadmap, with no open questions left, for your OK.
+4. It creates the **epics** (big features) and **milestones** (phases).
 
-### `/n8-replan` · `/n8-replan M4,M5`
-Repairs plans that reality has invalidated. Gathers evidence from the drift ledger, git history since planning, and the codebase; classifies each affected issue (stale how / stale what / invalidated / missing / re-wire); proposes one complete change set; applies it only on your approval, leaving an audit-trail comment on every touched issue. Executed milestones are history — drift affecting shipped work becomes new stories, never retroactive edits.
+**The usual milestone shape:**
+- **M0: Infrastructure**, with **CI** either folded into M0 or as the next milestone
+  - *existing projects:* skipped, or shrunk to just the gaps
+- **Feature milestones**
+- **Audit**, always last
+
+**Good to know:** on a project with an earlier n8SDLC cycle, milestone numbers carry on from where the last cycle stopped (M3, M4…).
+
+### `/n8-plan`
+`/n8-plan M1` · `/n8-plan M1,M2` · `/n8-plan *`
+
+**For:** turning a milestone into stories an agent can build without asking anyone.
+
+**What happens:**
+1. **Outcomes:** five to ten things a user will see or do, which you confirm first.
+2. **Round one questions**, shaped by what's being built
+3. **Round two:** a fresh agent reads each drafted story cold and lists what it would have to guess. Those guesses become questions.
+4. **Coverage check:** a fresh agent confirms the stories cover everything the milestone promised.
+5. It shows the full plan for your approval, then creates the stories, dependencies and any subtasks.
+
+**Each story gets:** testable acceptance criteria, a contract of what must be true, a test plan, and a short demo script if a human will check it.
+
+**Afterwards:** it suggests audits worth running and custom skills worth building.
+
+### `/n8-replan`
+`/n8-replan` · `/n8-replan M4,M5`
+
+**For:** repairing plans after something changed that they assumed (a new library, a different provider, dropped scope).
+
+**What happens:**
+- It gathers evidence from the change log, git history and the code.
+- It sorts every affected issue:
+
+  | Category | Example |
+  |---|---|
+  | The *how* is out of date | the story still says "use Google login" |
+  | The *what* is out of date | the acceptance criteria describe the old behaviour |
+  | No longer needed | the change already did this work |
+  | Missing | the change needs work no story covers |
+  | Needs re-linking | the order of work has changed |
+- It proposes **one complete set of changes**, and applies it only with your approval.
+
+**Good to know:** finished milestones are history. Changes that affect them become new stories, never edits to old ones.
+
+---
 
 ## Building
 
-### `/n8-exec M0` · `/n8-exec M1,M2` · `/n8-exec *`
-Autonomous execution. Every state-changing command is captured to a log and its *effect* asserted — never just the exit code, because the failures that matter exit 0. Hard preconditions (milestones planned, in order, not stale), then per milestone: a branch, stories in dependency order, plan-comment before code, implementation plus the promised tests, evidence-bearing completion comments, and one PR listing `Closes #N` for every finished story, merged only when CI is green. Discovered work follows the deviation rulebook; blockers get labeled and skipped, never stalled on; every judgment call lands in the decision log and the closing report. Never closes milestones — that's verify's job.
+### `/n8-exec`
+`/n8-exec M1` · `/n8-exec M1,M2` · `/n8-exec *`
 
-### `/n8-verify` · `/n8-verify M1 --auto` · `/n8-verify M1 --testplan`
-The skeptical pass, run in a fresh context: each story is verified by a subagent with no memory of executing it, because the session that wrote the code is the one reader that can't check it. Verifies the milestone's outcomes as truths in their own right, reads the coverage map, cashes each story's must-haves contract (exists → substantive → wired) and asserts the *complement* of every AC that depends on something not happening, runs the full suite, confirms promised tests actually exist, treats regenerated snapshots as claims requiring justification, and exercises AC against the running software. `--auto` verifies everything an agent can; `--testplan` (and any genuinely un-agent-checkable step) becomes a one-test-at-a-time conversation with you. Failures become confirmed bugs in the same milestone with an offered fix pass. Passing verification closes the milestone and any fully proven epics, and suggests `/n8-release` when the result is shippable.
+**For:** building a planned milestone, unattended.
 
-### `/n8-audit` · `/n8-audit security` · `/n8-audit all`
-Nine dimensions — security, authorization, stability, performance, cleanup, 508 accessibility, test coverage, integration wiring, and **docs** (project skills, the wiki, CLAUDE.md and developer docs checked against what the code actually does, including a cold follow of each skill by a fresh agent) — each with a concern checklist, run against the whole codebase with a shared severity rubric. Every finding must state a concrete failure path and survive the agent's own verification before you see it. Reports first (punch list / checked-and-clean / out-of-scope), then files only what you approve, fingerprinted for idempotent re-runs. Security findings route to issues or draft advisories per your init-time choice.
+**What happens:**
+- One branch and one pull request per milestone
+- Stories built in dependency order, each with its tests
+- A plan comment on the issue before coding, and an evidence comment after
+- The pull request is merged only when CI is green.
 
-### `/n8-release` · `/n8-release 1.2.0` · `/n8-release minor`
-Tags a verified commit on main and produces the GitHub release. Preconditions: contributing milestones verified-closed, CI green, no open confirmed bugs. Reads your CI first to learn what a tag *does* (deploy? publish? create the release itself?) and stays out of its way; watches the triggered workflow to completion and reports honestly if a deploy fails. Never runs unasked.
+**When something unexpected comes up:**
+- **Small fixes inside the story:** fixed and logged
+- **Big design changes:** the story stops as a blocker
+- **Problems elsewhere:** filed as new issues
+- **Blockers:** labelled and skipped, never stalled on
+
+**Good to know:** it never closes milestones. Only `/n8-verify` does that.
+
+### `/n8-verify`
+**For:** a skeptical check that the milestone really does what was asked.
+
+| Type | Does |
+|---|---|
+| `/n8-verify` | checks every milestone that's built but not yet checked |
+| `/n8-verify M1` | checks M1, with the agent checking everything it can (same as `--auto`) |
+| `/n8-verify M1 --testplan` | walks **you** through the checks instead |
+
+**What happens:**
+- A fresh agent checks each story, with no memory of building it.
+- Each story's contract is checked: **exists** → **real, not a stub** → **connected** to the app.
+- It looks for tests of what should *not* happen, not just what should.
+- It runs the full test suite and the software itself.
+- Anything an agent truly can't check (a real device, a payment, an email) is always handed to you, one step at a time.
+
+**Outcome:** failures become bug issues with an offer to fix them. A pass **closes the milestone**, and it suggests `/n8-release` if the result is shippable.
+
+### `/n8-audit`
+**For:** finding problems that story-by-story checks can't see.
+
+| Type | Does |
+|---|---|
+| `/n8-audit` | shows the list of areas and asks which to run |
+| `/n8-audit security` | runs one area |
+| `/n8-audit all` | runs every area |
+
+**The nine areas:**
+- **Security:** ways an attacker could get in or leak data
+- **Authorization:** can each user only do what they're allowed to?
+- **Stability:** crashes, hangs, bad handling of errors
+- **Performance:** slow paths and wasteful work
+- **Cleanup:** dead code and leftover mess
+- **Accessibility (508):** usable by people with disabilities (Section 508 is the US government standard)
+- **Test coverage:** important code with no tests
+- **Integration wiring:** pieces that exist but aren't actually connected to anything
+- **Docs:** do the project's docs and instructions still match the code?
+
+**What happens:**
+- Every finding must show a concrete way it fails, and pass the agent's own re-check.
+- You get a report first: problems found, areas checked and clean, and what was out of scope.
+- **You choose** which findings to file.
+- Re-running an audit reports only new or returning problems.
+
+### `/n8-release`
+`/n8-release` · `/n8-release 1.2.0` · `/n8-release minor`
+
+**For:** publishing a version.
+
+**Before it will run:** milestones verified, CI green, and no open confirmed bugs.
+
+**What happens:**
+- Tags a checked commit on `main` and creates the GitHub release, with notes from the merged pull requests.
+- Watches whatever the tag triggers (a deploy, a package publish), with a time limit, and reports honestly if it fails.
+
+**Good to know:** it never runs unless you ask.
+
+---
 
 ## Anytime
 
 ### `/n8-stat`
-Where you are, live from GitHub: a per-milestone planned/executed/verified table, an Attention section (blocked issues with their actual questions inline, drift warnings, failed verifications, triage pile-ups) that appears only when something needs you, and the single most useful next command. Like every workflow command since `0.5.0`, it ends on one bare `➡ Next: /n8-…` line: the strongest hint the plugin can give Claude Code's Tab-to-accept prompt suggestion, and a one-line copy/paste when no suggestion appears.
+**For:** "where are we, and what's next?"
+
+**Shows:**
+- A table of every milestone: planned, built, verified
+- An **Attention** section, only when something needs you. It covers blocked issues (with their actual question), failed checks, out-of-date plans, a pile of untriaged notes, and a project whose setup is behind the plugin.
+- One recommended next command
+
+It only reads, so run it whenever you like.
+
+### `/n8-subs`
+**For:** seeing everything running in the background: helper agents, long-running commands (like a test run), watchers waiting for something to happen, and scheduled check-ins.
+
+**Shows, for each one:** what it's doing, how long it's been running, when it should finish, and a status:
+
+| Status | Meaning |
+|---|---|
+| ok | on track |
+| overdue | past twice its expected time |
+| silent | a watcher with no output for too long |
+| orphan | still running, but the agent had lost track of it (often after a long conversation was summarised) |
+| done, unreported | finished, but you never heard the result |
+
+**Good to know:**
+- It checks what's actually running on the computer, not just what the agent remembers, so it finds work the agent forgot about.
+- It offers to stop stale tasks, and only stops them if you say yes.
 
 ### `/n8-file`
-Quick capture. One minute: duplicate check, find the code anchor, file with `needs-triage`, reply with the number, back to what you were doing. The next planning pass triages it.
+**For:** jotting down a bug or idea in about a minute, without losing your place.
+
+It checks for duplicates, files the issue with a `needs-triage` label, and hands you the number. The next planning session sorts it.
 
 ### `/n8-debug`
-Systematic debugging with a GitHub issue as the persistent brain — Symptoms and Current Focus in the body (updated *before* each action), Evidence and Eliminated as append-only comments. A context reset costs nothing: reading the issue reconstitutes the investigation, including the dead ends not to retry. Concluding "works as designed" is a legitimate ending; a fix requires a regression test that reproduces the bug.
+**For:** tracking down a bug methodically.
+
+- A GitHub issue acts as the investigation's memory: symptoms, current focus, evidence, and dead ends already ruled out.
+- If the conversation is reset, reading the issue picks the investigation back up.
+- "Works as designed" is an acceptable conclusion. A fix always comes with a test that reproduces the bug.
 
 ### `/n8-wiki`
-Full reconciliation of the project wiki against the backlog and codebase — fixes stale claims, adds missing pages, keeps the status current. Written in a human, informational voice that is honest by default: planned things are "planned", limitations get stated, and there are no marketing adjectives. Applies changes directly, then summarizes what it corrected.
+**For:** bringing the **project's** wiki up to date with the backlog and the code.
+
+It fixes stale claims, adds missing pages, and updates the status, in a plain, honest voice: planned things are called "planned", and limitations are stated. It applies the changes, then summarises them.
 
 ### `/n8-skill`
-Builds a project-specific skill into the repo's own `.claude/skills/` — grounded in the project's real paths and conventions, **cold-tested as a gate** — a fresh agent with only the skill's files and a realistic task must produce the work and a critique with no STALL or WRONG before it lands — and carrying the maintenance rules that keeps it alive (fix the skill in the same commit as the code change that invalidates it; edit corrections into the body, never append them; cite symbols, never line numbers). Planning suggests candidates; you can also invoke it directly.
+**For:** building a custom skill for **this** project (for example, "how to add a plugin to our app").
+
+- It's grounded in the project's real files and conventions.
+- **It must pass a cold test first:** a fresh agent, given only the skill and a realistic task, has to complete the task without getting stuck or going wrong.
+- Planning suggests candidates, or you can ask directly.
+
+### `/n8-upgrade`
+**For:** bringing a project up to date after you update the plugin.
+
+**What happens:**
+1. It compares the version the project was set up with to the plugin you have.
+2. It shows what's new since then.
+3. It checks the project-side setup the new version expects: the `CLAUDE.md` instructions, config, Dependabot (automatic dependency updates), labels and issue forms.
+4. It flags old project notes that describe ways of working the new version replaced.
+5. It applies the fixes **only with your approval**, then records the new version.
+
+**Good to know:**
+- A new session in an out-of-date project reminds you to run it.
+- It never changes GitHub security settings. It only reports them.
 
 ### `/n8-help`
-The command list, live, annotated with what's done, what's next, and what doesn't apply to your project — bracketed by the reminder that `/n8-stat` always knows where you are.
+**For:** listing the commands, marked with what's done, what's next, and what doesn't apply to your project.
 
 ### `/n8-feedback`
-Feeds a learning about the plugin itself back upstream. When a skill's instructions failed, misled, or were silent on something, this packages it as a `field-report` issue on the plugin repo — written generically from the first word (the skill's text is quotable; your project's specifics never appear), deduped by fingerprint against existing reports, and shown to you **complete and verbatim** before anything is sent. Nothing files without your explicit approval in that session — it posts under your own GitHub account — and declining still saves the learning to your project's `.n8/memory/`. This loop is how the plugin improves: every project's stumbles become everyone's fixes.
+**For:** reporting a problem with the **plugin itself**, when a command's instructions were wrong, confusing, or silent on something.
+
+- It writes the report without any detail about your project.
+- It shows you the **complete** report before anything is sent. It's filed under your own GitHub account, and only with your OK.
+- If you decline, the lesson is still saved in your project's notes.

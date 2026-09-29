@@ -1,43 +1,135 @@
 # Walkthrough: Zero to Release
 
-This isn't a hypothetical — it's the record of a real run, on `0.1.0`. Planning has since gained the outcomes list, the two-round interrogation and the executor simulation (`0.4.0`), so a run today asks more before it creates anything; the shape of the pipeline below is unchanged. During live testing, the entire workflow was executed on a throwaway project, and everything below links to the actual issues, pull requests, and release it produced in [nathanpond/n8sdlc-live-test](https://github.com/nathanpond/n8sdlc-live-test). (A second repo, [n8sdlc-replan-test](https://github.com/nathanpond/n8sdlc-replan-test), exercised the drift-repair loop — that story is at the end.)
+This is the record of a **real run**, not a made-up example. Every link goes to the actual issue, pull request or release it produced.
 
-The project: **linkring**, a deliberately tiny zero-runtime-dependency TypeScript CLI that manages a bookmarks file. Small on purpose — the workflow, not the app, was the point.
+- **Project:** *linkring*, a deliberately tiny command-line bookmarks tool written in TypeScript. It's small on purpose: the point was to test the workflow, not the app.
+- **Repo:** [nathanpond/n8sdlc-live-test](https://github.com/nathanpond/n8sdlc-live-test)
+- **Plugin version at the time:** 0.1.0. See [what's different today](#whats-different-today) at the end.
 
-## 1. `/n8-init`
+---
 
-Starting from an empty folder and a freshly created empty GitHub repo, init scaffolded the TypeScript CLI (tsc, vitest, eslint with `--max-warnings 0`), initialized git, wired the remote, created the label set plus `area:cli/ci/docs`, installed typed issue forms, enabled the security features (Dependabot, CodeQL, secret scanning, private vulnerability reporting, a PR-required ruleset on `main`), wrote `.n8/` and the CLAUDE.md section, and pushed. One thing needed a human: GitHub wikis only come into existence when a first page is saved in the web UI — there is no API for it — so init reported that as a pending manual step rather than pretending.
+## 1. Set up: `/n8-init`
 
-## 2. `/n8-roadmap`
+**Started with:** an empty folder and an empty GitHub repo.
 
-The project description went in; epics [#1 (Infrastructure & CI)](https://github.com/nathanpond/n8sdlc-live-test/issues/1) and [#2 (Core bookmark commands)](https://github.com/nathanpond/n8sdlc-live-test/issues/2) came out, along with three milestones: `M0: Infrastructure & CI`, `M1: Core commands`, and `M2: Audit` (always last, deliberately storyless). Three project invariants were recorded: zero runtime dependencies, warnings-fail-CI, and a versioned storage format that never breaks reading older files — each destined for an executable guard.
+**Ended with:**
+- A starter TypeScript project, with tests and a strict linter
+- Labels, issue forms, and the `.n8/` folder
+- GitHub security features on, and a rule that every change goes through a pull request
 
-## 3. `/n8-plan *`
+**Worth noticing:** one step needed a human. GitHub only creates a wiki after someone saves its first page in the browser, and there's no API for that. Init said so plainly instead of pretending it worked.
 
-Planning interrogated both milestones and produced nine issues — every story with testable AC, a must-haves contract, a test plan, and (for the four user-facing commands) a Demo script. Highlights: [#5](https://github.com/nathanpond/n8sdlc-live-test/issues/5) is the zero-dependencies invariant guard as a test; [#12](https://github.com/nathanpond/n8sdlc-live-test/issues/12) is the storage-format compat guard, placed in M1 rather than M0 because you can't freeze a fixture of a format that doesn't exist yet. Dependencies were wired (`#7` blocked by `#4`; the M1 commands blocked by [#6](https://github.com/nathanpond/n8sdlc-live-test/issues/6)), and the breakdown was presented for approval before anything was created.
+---
 
-## 4. `/n8-exec *`
+## 2. Agree on the product: `/n8-roadmap`
 
-Fully autonomous — zero questions asked. M0 landed via [PR #15](https://github.com/nathanpond/n8sdlc-live-test/pull/15): the CI workflow, the invariant guards, and a tag-triggered release path, each *proven* rather than assumed (a scratch PR was deliberately made red to demonstrate the warning gate, then green; a test tag produced a real release with a downloadable artifact, then was cleaned up). M1 landed via [PR #16](https://github.com/nathanpond/n8sdlc-live-test/pull/16): all four commands, 58 tests passing. One genuine blocker appeared mid-run — a lockfile out of sync with `package.json` — and was fixed inline under the deviation rulebook (Rule 3: fix blockers) and logged. Every story got its plan-comment before code, `Refs #N` commits, and an evidence-bearing completion comment; the milestones were left open, because execution doesn't get to declare done.
+**Went in:** a description of the app.
 
-## 5. `/n8-verify M0,M1 --auto`
+**Came out:**
+- **Two epics:** [#1 Infrastructure & CI](https://github.com/nathanpond/n8sdlc-live-test/issues/1) and [#2 Core bookmark commands](https://github.com/nathanpond/n8sdlc-live-test/issues/2)
+- **Three milestones:** M0 Infrastructure & CI → M1 Core commands → M2 Audit
+- **Three unbreakable rules** (invariants), each to be backed by an automatic test:
+  1. Zero third-party runtime dependencies
+  2. Any warning fails the build
+  3. The storage format never breaks reading older files
 
-The skeptical pass. Both milestones came back with all-VERIFIED truth tables, but not by taking anyone's word: the invariant guard was re-tripped live (a dependency added → test failed → removed), CI's red/green history was re-confirmed as API facts rather than trusted from comments, and every command was exercised against the built binary — including checks like "delete the highest id, then add: the id is never reused" and byte-identical stores after rejected writes. Verification closed both milestones and both epics, and suggested `/n8-release` — which waited, because verification doesn't ship things.
+---
 
-## 6. `/n8-audit`
+## 3. Plan the details: `/n8-plan *`
 
-Security and stability passes over the freshly verified code found **three real bugs** — [#17](https://github.com/nathanpond/n8sdlc-live-test/issues/17) (malformed store entries crash with a raw TypeError, and ids can be reissued), [#18](https://github.com/nathanpond/n8sdlc-live-test/issues/18) (write failures escape as raw stack traces), and [#19](https://github.com/nathanpond/n8sdlc-live-test/issues/19) (stored URLs can carry terminal escape sequences to your terminal via `list`). That code had just passed verification — which is exactly why the audit layer exists: a story-by-story lens can't see cross-cutting classes of problem. Each finding was filed with a severity label and a fingerprint (so future audits dedupe against it), then `/n8-exec M2` fixed all three with attack-as-test regressions ([PR #20](https://github.com/nathanpond/n8sdlc-live-test/pull/20), 58 → 65 tests), and `/n8-verify M2` closed the milestone.
+**Came out:** nine issues ([#4](https://github.com/nathanpond/n8sdlc-live-test/issues/4) to [#12](https://github.com/nathanpond/n8sdlc-live-test/issues/12)): eight stories and one subtask. Every story had testable criteria, a contract, a test plan, and (for the four user-facing commands) a demo script.
 
-## 7. `/n8-release`
+**Worth noticing:**
+- [#5](https://github.com/nathanpond/n8sdlc-live-test/issues/5) is the "zero dependencies" rule, turned into a test.
+- [#12](https://github.com/nathanpond/n8sdlc-live-test/issues/12), the storage-format test, was put in M1 rather than M0, because you can't test a file format that doesn't exist yet.
+- The order was set with real dependencies: the commands wait on [#6](https://github.com/nathanpond/n8sdlc-live-test/issues/6).
+- Nothing was created until the plan was approved.
 
-Preconditions all green (every milestone verified-closed, CI green on the target SHA, no open bugs), version confirmed, tag pushed — and because M0 had wired release creation into the tag workflow itself, the skill's job was to push the tag and verify the workflow's work rather than colliding with it. The result: [**v0.1.0**](https://github.com/nathanpond/n8sdlc-live-test/releases/tag/v0.1.0), notes generated from the merged PR titles, artifact attached.
+---
 
-The project's own [wiki](https://github.com/nathanpond/n8sdlc-live-test/wiki) was then reconciled by `/n8-wiki` — worth a look as an example of the honest voice: the Home page's "known limitations" section names the open issues instead of hiding them.
+## 4. Build it: `/n8-exec *`
+
+**Fully unattended, with zero questions asked.**
+
+| Milestone | Pull request | Result |
+|---|---|---|
+| M0 | [PR #15](https://github.com/nathanpond/n8sdlc-live-test/pull/15) | CI, the rule-enforcing tests, and a release process |
+| M1 | [PR #16](https://github.com/nathanpond/n8sdlc-live-test/pull/16) | All four commands, 58 tests passing |
+
+**Worth noticing:**
+- **Things were proven, not assumed.** A test PR was deliberately made to fail, to show the "warnings fail the build" rule works. A test release was published, then cleaned up.
+- **One unexpected problem** came up: the file that records exact dependency versions (the *lockfile*) was out of date. It was inside the story's scope, so it was fixed on the spot and logged, rather than treated as a blocker.
+- **Milestones were left open.** Building doesn't get to declare "done".
+
+---
+
+## 5. Check it: `/n8-verify M0,M1 --auto`
+
+**Result:** everything verified, and not by taking anyone's word for it.
+
+- The dependency rule was **tripped on purpose** (a dependency added, the test failed, the dependency removed).
+- CI's history was **re-checked on GitHub**, not trusted from comments.
+- Every command was **run for real**, including edge cases like "delete the highest number, then add one: the number must never be reused".
+
+**Then:** both milestones and both epics were closed. It suggested a release, but didn't make one.
+
+---
+
+## 6. Sweep it: `/n8-audit`
+
+**Found three real bugs**, in code that had *just passed* verification:
+- [#17](https://github.com/nathanpond/n8sdlc-live-test/issues/17): a damaged bookmarks file crashed the app, and bookmark numbers could be reused
+- [#18](https://github.com/nathanpond/n8sdlc-live-test/issues/18): a failed save showed a raw technical error
+- [#19](https://github.com/nathanpond/n8sdlc-live-test/issues/19): a saved link could smuggle control codes into your terminal
+
+**Then:**
+- The three findings were filed into M2, the Audit milestone, as work to build.
+- `/n8-exec M2` fixed all three, each with a test that reproduces the problem ([PR #20](https://github.com/nathanpond/n8sdlc-live-test/pull/20)). Tests went from 58 to 65.
+- `/n8-verify M2` closed the milestone.
+
+**Why it matters:** story-by-story checking and a whole-codebase sweep catch different things. You need both.
+
+---
+
+## 7. Ship it: `/n8-release`
+
+**Checked first:** every milestone verified, CI green, and no open bugs.
+
+**Result:** [**v0.1.0**](https://github.com/nathanpond/n8sdlc-live-test/releases/tag/v0.1.0), with release notes and a downloadable build.
+
+**Worth noticing:** M0 had already set up "a tag creates the release", so `/n8-release` pushed the tag and checked the result instead of duplicating that work.
+
+The project's own [wiki](https://github.com/nathanpond/n8sdlc-live-test/wiki) was then updated by `/n8-wiki`. Its "known limitations" section names open problems instead of hiding them.
+
+---
 
 ## Epilogue: when the plan goes stale
 
-The second test repo tells the part every real project hits. [noteapi](https://github.com/nathanpond/n8sdlc-replan-test) was planned across four milestones, two were executed — and then, outside the workflow entirely, an ordinary session was asked to swap storage from a JSON file to SQLite ([PR #26](https://github.com/nathanpond/n8sdlc-replan-test/pull/26)). The CLAUDE.md instruction init had installed did its job: that session, knowing nothing about any test, appended a drift-ledger entry naming the change and the milestones it likely affected, and told its user to run `/n8-replan`.
+A second test project, [noteapi](https://github.com/nathanpond/n8sdlc-replan-test), tested what every real project runs into.
 
-Replan then gathered its three evidence sources and repaired the plan: six stories' acceptance criteria rewritten for the SQLite reality, one subtask rewritten and retitled, and one ([#15](https://github.com/nathanpond/n8sdlc-replan-test/issues/15)) closed outright because the swap's migration code had already absorbed its work — every change proposed for approval first, every touched issue carrying an audit-trail comment. It also caught staleness the ledger entry had missed, in the Audit milestone's description. The drift warning cleared, and the next `/n8-stat` pointed at the newly trustworthy plan.
+1. **The plan:** four milestones, two of them built.
+2. **The change:** outside the workflow, an ordinary session was asked to switch storage from a JSON file to SQLite ([PR #26](https://github.com/nathanpond/n8sdlc-replan-test/pull/26)).
+3. **Captured:** that session, knowing nothing about any test, logged the change and told its user to run `/n8-replan`.
+4. **Repaired:** `/n8-replan` then:
+   - rewrote six stories for SQLite
+   - rewrote one subtask
+   - closed [#15](https://github.com/nathanpond/n8sdlc-replan-test/issues/15), whose work the switch had already done
+   - caught an out-of-date milestone description the log had missed
 
-That loop — capture, detect, repair, continue — is the difference between a plan that survives a real project and one that silently becomes fiction.
+   Every change was approved first, and every touched issue got an explanatory comment.
+
+**Why it matters:** capture → detect → repair → continue is the difference between a plan that survives a real project and one that quietly becomes fiction.
+
+---
+
+## What's different today
+
+The run above used version 0.1.0. The overall shape is the same, but a run today would also:
+- **Ask more before planning:** the roadmap goes one topic at a time, and planning adds outcomes, two rounds of questions and a fresh-agent check (0.4.0, 0.7.0).
+- **End each step with a `➡ Next:` line** (0.5.0).
+- **Look up current tool versions** instead of writing them from memory (0.6.0).
+- **Skip or shrink M0 and CI** for a project that already has them (0.7.0). This was tried on this same repo, without changing anything:
+  - It checked 13 parts of the existing setup, such as the release process and the checks every PR must pass ([delivery baseline](Glossary#delivery)).
+  - 10 were already proven to work.
+  - So a new cycle would get just **one** setup milestone, covering the 2 real gaps.
+  - The last item, a test for a new feature, goes with that feature instead.

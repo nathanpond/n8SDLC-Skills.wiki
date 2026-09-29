@@ -1,72 +1,231 @@
 # How n8SDLC Works
 
-The workflow is a pipeline with hard gates:
+A project moves through a fixed series of steps. Each step has a gate: the next one can't start until this one is actually finished.
 
 ```
-init → (map) → roadmap → plan ⇄ replan → exec → verify → audit → release
-                                  ↑______ drift detection ______↓
+init → (map) → roadmap → plan → exec → verify → audit → release
+                          ↑                     │
+                          └──── replan ◄────────┘  (when reality changes the plan)
 ```
 
-Everything below explains the machinery behind that picture — and the reasoning, because most of these choices were made in reaction to something that failed in a real project.
+| Step | In plain words |
+|---|---|
+| **init** | Set the project up |
+| **map** | *(existing code only)* Study and document what's already there |
+| **roadmap** | Agree on what the product is, in big pieces |
+| **plan** | Break each piece into small, precise tasks |
+| **exec** | The agent builds the tasks |
+| **verify** | A separate, skeptical check that the work really does what was asked |
+| **audit** | A whole-codebase sweep for security, quality and accessibility problems |
+| **release** | Publish a version |
+| **replan** | Repair plans that went out of date |
 
-## GitHub is the only source of truth
+Most of the rules below exist because something went wrong in a real project. The reasons are included.
 
-Plans live entirely in GitHub: epics → stories → subtasks as native sub-issues, phases as milestones, ordering as `blocked-by` dependencies, severity and area as labels. There is no ROADMAP.md, no plan directory, no state files that mirror the backlog — parallel plan stores drift from reality and then need their own repair tooling (we studied a plugin where roughly 60% of the code existed to maintain exactly that mirror).
+---
 
-The one exception is a small tracked `.n8/` directory holding what GitHub can't: the project config answers (deployment targets, CI shape, chosen options), an append-only **decision log**, and free-form memories. During autonomous runs the decision log is your only window into the agent's judgment — every choice between alternatives gets written there and displayed after the run.
+## 1. GitHub is the plan
 
-Because `/n8-init` protects `main` with a PR-required ruleset, even these state files land through short-lived branches and PRs. Nothing reaches main without a pull request, including the workflow's own bookkeeping.
+**What:** The whole plan lives in GitHub, as issues, milestones, labels and links between issues.
+- **Epics** are big features. **Stories** are the pieces of an epic. **Subtasks** are technical steps inside a story.
+- **Milestones** are the phases (M0, M1, …).
+- **Dependencies** ("this is blocked by that") set the order.
 
-## Planning front-loads every question
+**Why:** Keeping a second copy of the plan in files always drifts out of sync. One plugin we studied spent about 60% of its code just keeping that copy in sync.
 
-The bar for `/n8-plan` is explicit: an agent with no access to you must be able to implement every story from its issue alone. A question during execution is treated as a planning failure. The planner cannot judge that bar itself — it knows what it meant — so since `0.4.0` the bar is *tested*: after drafting, a fresh agent per story reads only the issue and the codebase and lists every decision the issue leaves open; that list is the agenda for a mandatory second round of questions. To hit the bar, planning:
+**The one exception** is a small `.n8/` folder in the project, for things GitHub has no place for:
+- `config.yml`: answers given once (where it deploys, what CI runs, which options you chose)
+- `decisions.md`: a log of every judgment call the agent makes. During unattended work, this is your window into its reasoning.
+- `memory/`: free-form notes
 
-- writes the milestone's **outcomes** first — five to ten user-observable truths, confirmed by you before any story exists — and enumerates the milestone's surface from its defining source, so coverage is checked against a list rather than a feeling;
-- derives its questions from the *shape* of what's being built (something users SEE → states and interactions; something users RUN → flags and output; something that DEPLOYS or GATES → what puts a build on each environment, what blocks a merge, who approves production), never generic categories;
-- runs two rounds by design — the second is the executor simulation's guess list — and a fresh coverage checker reports every item and outcome no story owns before you see the slate;
-- slices vertically — one story per shippable slice through all layers, because only vertical slices can be verified on their own;
-- records every "you decide" answer in a **Claude's Discretion** section, so execution knows exactly where it may improvise without raising a blocker;
-- writes a **must-haves contract** into each story: 3–7 user-observable truths, the artifacts that realize them, and the key links where stubs hide. This block is what verification checks later;
-- gives stories a human will verify a concrete ~60-second **Demo** script; agent-verifiable stories skip it.
+Even these files go through pull requests. Nothing reaches the main branch without one.
 
-Roadmapping, one level up, also captures a handful of **project invariants** — constraints no story may breach (dependency policy, API surface, warnings-as-errors) — each backed by an executable guard test where one is expressible. Prose rules rot; a guard test fails the build and makes a deliberate breach visible in the diff.
+---
 
-## Execution is deliberately unattended
+## 2. The roadmap asks one topic at a time
 
-`/n8-exec` works milestone branches, one PR per milestone, stories in dependency order, tests written and passing as part of every story. It follows a strict working discipline (plan-comment on the issue before code, `Refs #N` in commits, evidence-bearing completion comments, push before close), and a **deviation rulebook** for the work every plan misses:
+**What:** `/n8-roadmap` asks in small batches, at most four questions on a single topic per turn:
+1. Who uses it, and what does success look like?
+2. What's explicitly out of scope?
+3. Performance, security and accessibility needs
+4. Deployment and CI *(skipped when the project already has them)*
+5. The project's unbreakable rules ("invariants")
+6. Anything already open on GitHub
 
-- Bugs, missing correctness (validation, error handling, authz), and blockers *inside the story's scope* get fixed automatically and logged.
-- Architectural changes (new table, swapped library, changed contract) stop the story — that's the blocker path. Unsure which? It's a blocker.
-- Problems *outside* the story's scope get filed as issues, never fixed inline — that's silent scope creep.
+Only when every question is answered does it show the full proposed roadmap. That summary contains **no open questions**; you're approving things you've already decided.
 
-Blockers don't stall the run: the issue gets labeled (`blocked`, plus `needs-owner-action` when only you can resolve it), the question gets logged, and execution moves to work that doesn't depend on it. You get every blocker and every decision in the closing report.
+**Why:** The roadmap defines the product. A long numbered list with suggested answers makes it too easy to approve important decisions in bulk without really looking. (Planning, the next step, is different: there, long lists of recommendations are fine, because they're mostly technical details.)
 
-## Done is earned twice
+**Also:**
+- **"Every" and "all" get extra care**, because they mean two different things:
+  - **A fixed list** ("support *every* page of the tax form"): the plan must prove it covers each item on that list.
+  - **Whatever's there at the time** ("check *every* saved link"): no list to cover; it becomes a rule for how the feature behaves, including when there's nothing there.
+- **Invariants** are a handful of rules no story may break, such as "zero third-party dependencies". Each one gets an automatic test where possible, because written rules get forgotten and tests don't.
 
-Merging is not done. `/n8-verify` is a separate, deliberately skeptical pass — its founding rule is that completion comments document what the executor *said* it did, and verification checks what actually exists. It runs in a fresh context, one subagent per story, because the session that executed the milestone is the one reader that cannot check it. It verifies the milestone's outcomes as truths, and for every acceptance criterion that depends on something *not* happening — a cancellation, a refusal, a scope boundary — it looks for the test that asserts the complement, since a test of only the positive half passes against code that does the thing unconditionally. It cashes each story's must-haves contract with a three-level check (does the artifact exist → is it substantive, not a stub → is it actually wired to anything) and exercises acceptance criteria against the running software. Steps an agent genuinely can't check become a short conversational test script for you — one test at a time, "here's what should happen; does it?" — and your answers are logged with severity inferred from your own words. Only a passed verification closes a milestone.
+---
 
-Then `/n8-audit` hunts what story-by-story verification structurally can't see: cross-cutting security, authorization gaps, wiring orphans ("existence ≠ integration"), performance shapes, accessibility, coverage holes — and, in the `docs` area, whether the project's own skills, wiki and CLAUDE.md still describe what the code does, because in an agent-driven project a wrong document is executed, not merely misread. Findings carry a stable **fingerprint**, so re-running an audit produces deltas — an open match gets a comment, a closed match reopens as a regression, only genuinely new findings get filed. Approved findings land in the Audit milestone and flow back through the same exec → verify loop. In the live test, the audit found three real bugs in code that had just passed verification — that layering is the point.
+## 3. Planning answers every question up front
 
-## Checks that can fail
+**The bar:** someone with no way to reach you must be able to build every story from the issue alone. A question during building counts as a *planning* failure.
 
-One rule runs under all of this, written down in `reference/verification.md` after a project's field reports converged on it: a check is only evidence if its result would differ when the thing is broken. An exit code is not an effect. A symbol that exists is not a behaviour that holds. A reader who wrote the document cannot test it. The gates above — the executor simulation, the fresh-context verifier, the cold test for skills, the coverage checker — are all the same move: hand the check to something that can actually come back with no.
+**How planning gets there:**
+- **Outcomes first.** Five to ten things a user will be able to see or do, which you confirm before any story exists.
+- **Questions shaped by the work.** Something users *see* gets questions about states and interactions; something users *run* gets questions about options and output; something that *deploys* gets questions about environments and approvals.
+- **A tested bar.** After drafting, a fresh AI agent reads each story cold and lists every decision it would still have to guess. Those guesses become the second round of questions.
+- **A coverage check.** Another fresh agent confirms the stories actually add up to the milestone's promises.
+- **Small, whole slices.** Each story delivers one complete thing a user can try (screen, logic and storage together), so it can be checked on its own.
+- **"You decide" is written down.** Anything you leave to the agent goes in a *Claude's Discretion* list, so building knows where it may improvise.
+- **A checklist per story** (the "contract"): what must be true, what must exist, and what must be connected. Verification checks exactly this later.
+- **A demo script** (about 60 seconds) for stories a human will check by hand.
 
-## Change is expected
+---
 
-When any session — inside the workflow or not — changes something the plan assumed, a standing instruction in the project's CLAUDE.md has it append an entry to the **drift ledger** (`.n8/decisions.md`) naming the change and the milestones it likely affects. `/n8-stat` flags unreconciled entries; `/n8-exec` refuses to build on a substantively stale plan; and `/n8-replan` repairs it using three evidence sources — the ledger, git history since planning, and the codebase itself — proposing every rewrite, closure, and new story to you before touching anything. In testing, a plain session with no knowledge of the test wrote the ledger entry unprompted, and replan then correctly reclassified all eight downstream issues, including staleness the ledger entry itself had missed.
+## 4. Building runs unattended
 
-## Releases are tags on main
+**What:** `/n8-exec` builds a milestone with nobody watching.
+- One branch and one pull request per milestone
+- Stories in dependency order, each with its tests
+- A comment on the issue before any code, and one with evidence after
+- Merged only when CI is green
 
-Milestone PRs merge continuously, so `main` is always the integrated, CI-green state. `/n8-release` stamps a verified commit with a tag, generates notes from the merged PR titles (which carry their issue numbers for exactly this reason), and watches whatever your CI wired to tags — a production deploy, a package publish, or nothing. Preconditions are hard: contributing milestones verified-closed, CI green, no open confirmed bugs. Releases never happen unasked.
+**When it finds something the plan missed:**
 
-## The feedback loop
+| Situation | What happens |
+|---|---|
+| A bug or missing safety check *inside* the story | Fixed, and logged |
+| A big design change (a new database table, a different third-party library, a changed interface other code relies on) | The story stops; it's a blocker |
+| Not sure which of the two it is | Treated as a blocker |
+| A problem *outside* the story | Filed as a new issue, never fixed on the side |
 
-The skills got good by having their failures fed back in — the live-test rounds alone fixed about sixty defects. `/n8-feedback` keeps that loop open from every project: a session that hits a skill defect offers to file it upstream, sanitized of everything project-specific and previewed in full before your explicit approval sends it. The plugin repo's `field-report` issues are the queue the skills improve from.
+**Blockers never stall the run.** The issue gets a `blocked` label (plus `needs-owner-action` if only you can fix it), the question is logged, and building moves on. You see every blocker and decision in the final report.
 
-## Every command ends on a Next line
+**Versions are looked up, not remembered.** When the agent uses someone else's tool, it looks up the current version and locks ("pins") it to exactly that version.
+- *Why:* on one project, an agent wrote tool versions from memory and they were three major versions out of date.
+- Separately, a tool set to "always download the latest" broke every build overnight when its maker published a faulty release.
 
-Since `0.5.0`, every workflow command's final line is one explicit, runnable recommendation — `➡ Next: /n8-exec M1` — with the reasoning in the sentence above it and nothing after it. The line does two jobs. Claude Code generates its own grayed-out "next prompt" suggestion after each response by reading the transcript, and a plugin cannot set that suggestion directly; a bare, final, unambiguous command is the strongest hint the plugin can give it, so that Tab accepts the right thing. And when Claude Code makes no suggestion — it skips a cold prompt cache, an error response, plan mode, and sessions near a usage limit — the same line is a single copy-pasteable command rather than a recommendation buried in prose. `/n8-stat` has always ended this way; the other nine commands with a fixed follow-on (init, map, roadmap, plan, exec, verify, replan, release, audit) now do too.
+---
+
+## 5. "Done" has to be earned twice
+
+### Verify: did we build what was asked?
+- Runs in a **fresh session**: a new agent per story, with no memory of building it. The builder is the one reader who can't check its own work.
+- Checks each story's contract at three levels: **exists** → **real, not a stub** → **actually connected** to the rest of the app.
+- **Tests the opposite too.** If a rule says "cancelling stops the export", there must be a test showing the export *doesn't* happen, or code that always exports would pass.
+- Runs the software itself.
+- Anything an agent truly can't check becomes a short **test script for you**: one step at a time, "here's what should happen, did it?"
+- **Only a passed verify closes a milestone.**
+
+### Audit: what can't a story-by-story check see?
+- **Nine areas**, from security to accessibility: see the [list with explanations](Command-Reference#n8-audit).
+- Every finding must show a concrete way it fails, and survive the agent's own re-check.
+- Findings are **fingerprinted**, so re-running an audit reports only what's new or has come back.
+- You choose which findings get filed.
+
+**Why both:** in the live test, the audit found **three real bugs** in code that had *just passed* verification. Different lenses catch different things.
+
+---
+
+## 6. A check only counts if it could have failed
+
+One rule sits under everything above:
+
+- A program reporting "success" is not proof it did the job.
+- A function existing is not proof it's used.
+- The author of a document can't be its tester.
+
+So every important check is handed to something that can genuinely say **no**: a fresh agent, a real run, or a test written to fail when the thing is broken.
+
+---
+
+## 7. Plans are expected to change
+
+**The problem:** someone changes something the plan assumed ("switch login from Google to Okta"), and every later story is now wrong.
+
+**How n8SDLC handles it:**
+1. **Capture.** An instruction in the project's `CLAUDE.md` makes *any* session, even one outside the workflow, log the change in `.n8/decisions.md`.
+2. **Detect.** `/n8-stat` flags unreconciled changes, and `/n8-exec` refuses to build on a stale plan.
+3. **Repair.** `/n8-replan` compares the log, the git history and the code, then proposes every fix to the plan for your approval.
+
+*In testing, an ordinary session with no idea it was a test logged the change by itself, and replan correctly fixed all eight affected issues.*
+
+---
+
+## 8. Existing projects: what already works counts
+
+**The problem:** a project that already has CI and deployment doesn't need a milestone rebuilding them.
+
+**What happens:** `/n8-map` checks each piece of delivery against evidence, not just config files:
+
+| Piece | Counts as working when… |
+|---|---|
+| A deployment (e.g. "tag → production") | its **latest** run succeeded, not just an old one |
+| The merge gate (what blocks a bad PR) | the last merged PR actually ran the required checks |
+| Build, lint and tests | they ran green on the last merged PR |
+| Production approval | there's a rule limiting who can release, plus a way to roll back |
+
+Each piece ends up in one of three buckets:
+- ✅ **Established**: working, with proof
+- ⚠️ **Gap**: missing, or set up but not proven to work
+- 🚫 **Not wanted**: you say the project deliberately doesn't need it (e.g. no staging environment)
+
+**Result:** the roadmap either **skips** the infrastructure and CI milestones or **shrinks** them to one milestone with just the gaps. Anything marked established is re-checked at verify time, so if it breaks later, that's caught.
+
+---
+
+## 9. Background work never hangs silently
+
+**The problem:** an agent starts something in the background (a test run, a log watcher), it hangs, and nobody notices until you ask.
+
+**The rules every session follows:**
+- **Every background task has an end.** Nothing runs forever by accident.
+- **Every launch is announced**, with what it is, how long it should take, and what ends it:
+  `⏳ running the tests · expect ~4 min · ends when they finish · then report any failures`
+- **Overdue means check, not wait.** Past twice its estimate, the agent looks at the output and stops or re-estimates it.
+- **No task is left unnamed.** If something's still running when a reply ends, the reply says so.
+
+**`/n8-subs`** lists everything running at any moment, with how long it's been going and whether anything looks stuck.
+
+---
+
+## 10. Releases are tags on the main branch
+
+- Milestones merge continuously, so `main` is always the latest working state.
+- `/n8-release` marks a checked commit with a version tag, writes release notes from the merged pull requests, and watches whatever the tag triggers (a deploy, a package publish), with a time limit.
+- **Required first:** milestones verified, CI green, no open confirmed bugs.
+- **Never runs unless you ask.**
+
+---
+
+## 11. Staying current
+
+A plugin update changes the commands immediately, but not the setup already written into your projects.
+
+- When a new session starts in a project set up with an older version, it **reminds you** to run `/n8-upgrade`.
+- **`/n8-upgrade`** shows what's new, lists the project-side changes the new version expects, and applies them only with your approval.
+- It also flags old project notes that describe ways of working the new version replaced.
+
+---
+
+## 12. Every command ends with a "Next" line
+
+Each command's last line is one runnable suggestion, like:
+
+> ➡ Next: /n8-exec M1
+
+**Why:** Claude Code offers a grey "next prompt" suggestion you can accept with Tab. A plugin can't set it directly, but a clear final command is the strongest hint. And when no suggestion appears, it's one line to copy.
+
+---
+
+## 13. How the plugin improves (and is tested)
+
+- **Feedback from real projects.** When a command's instructions fail or mislead, `/n8-feedback` offers to report it to the plugin repo. The report is stripped of anything about your project and shown to you in full first; nothing is sent without your approval.
+- **Fresh-agent testing.** New behaviour is tested by agents that know only the instructions and try to follow them literally. Wherever they get stuck or guess, the instructions get fixed.
+- **Regression tests** (since 0.7):
+  - **Script tests** run automatically on every change.
+  - **Behaviour evals** (scripted scenarios graded automatically) run before each release.
+
+---
 
 ## Design record
 
-Every decision above — and the alternatives that were considered and rejected, with reasons — is written down in [SPEC.md](https://github.com/nathanpond/n8SDLC-Skills/blob/main/SPEC.md). If you change a behavior, change the record.
+Every decision above, plus the alternatives that were rejected and why, is in [SPEC.md](https://github.com/nathanpond/n8SDLC-Skills/blob/main/SPEC.md).
