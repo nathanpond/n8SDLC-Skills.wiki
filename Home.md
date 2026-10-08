@@ -16,12 +16,13 @@ You describe what you want. It then:
 
 ---
 
-## Where things stand (v0.7.0)
+## Where things stand (v0.8.0)
 
 **What's proven**
-- 16 of the 18 commands (all except the new `/n8-subs` and `/n8-upgrade`) have been used for real, on live test projects.
+- 17 of the 19 commands have been used for real, on live test projects.
 - The full pipeline (plan → build → check → audit → release) has run end to end.
-- About 60 problems were found and fixed during that live testing.
+- About 60 problems were found and fixed during initial live testing.
+- Multi-milestone orchestration with auto-retry and clearing works unattended.
 
 **What's not proven yet**
 - It hasn't been used on a long-running production project. Expect rough edges.
@@ -30,16 +31,13 @@ You describe what you want. It then:
   - Sending security findings to private "draft advisories" instead of public issues
   - The human-led test-plan mode of `/n8-verify`
   - Re-planning a milestone that already has stories
-  - **New in 0.7:**
-    - Skipping infrastructure/CI for existing projects, and the new roadmap questions: tried on a real repo, but without letting them change anything
-    - `/n8-upgrade`: only its "time to upgrade" reminder has been tried
-    - `/n8-subs`: only its process check has been tried, not a real stuck task
 
 **Recent versions**
 
 | Version | What changed |
 |---|---|
-| **0.7.0** | `/n8-subs` shows everything running in the background. `/n8-upgrade` brings projects up to date after a plugin update. Existing projects no longer rebuild CI they already have. `/n8-roadmap` asks one topic at a time. A regression test suite started. |
+| **0.8.0** | `/n8-workflow` orchestrates multi-milestone exec→verify→retry loops with automatic context clearing. Solves token bloat in large autonomous builds. Exec and verify now suggest clearing between phases. |
+| 0.7.0 | `/n8-subs` shows everything running in the background. `/n8-upgrade` brings projects up to date after a plugin update. Existing projects no longer rebuild CI they already have. `/n8-roadmap` asks one topic at a time. A regression test suite started. |
 | 0.6.0 | Builds look up current versions of third-party tools instead of writing them from memory. |
 | 0.5.0 | Every command ends with one clear `➡ Next:` line. |
 | 0.4.0 | Planning's questions became a required sequence, tested by a fresh agent. |
