@@ -19,10 +19,9 @@ You describe what you want. It then:
 ## Where things stand (v0.8.0)
 
 **What's proven**
-- 17 of the 19 commands have been used for real, on live test projects.
 - The full pipeline (plan → build → check → audit → release) has run end to end.
-- About 60 problems were found and fixed during initial live testing.
 - Multi-milestone orchestration with auto-retry and clearing works unattended.
+- Live-tested on real projects with edge cases found and fixed.
 
 **What's not proven yet**
 - It hasn't been used on a long-running production project. Expect rough edges.
