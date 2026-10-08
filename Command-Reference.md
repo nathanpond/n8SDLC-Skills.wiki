@@ -15,6 +15,7 @@ All 18 commands, in the order you'd normally use them. Type them into Claude Cod
 | | [`/n8-replan`](#n8-replan) | Fix plans that went out of date |
 | **Building** | [`/n8-exec`](#n8-exec) | Build a phase, unattended |
 | | [`/n8-verify`](#n8-verify) | Check the work really does what was asked |
+| | [`/n8-workflow`](#n8-workflow) | Build and verify multiple phases with auto-retry and clearing |
 | | [`/n8-audit`](#n8-audit) | Sweep the whole codebase for problems |
 | | [`/n8-release`](#n8-release) | Publish a version |
 | **Anytime** | [`/n8-stat`](#n8-stat) | Where am I, and what's next? |
@@ -139,6 +140,32 @@ All 18 commands, in the order you'd normally use them. Type them into Claude Cod
 - **Blockers:** labelled and skipped, never stalled on
 
 **Good to know:** it never closes milestones. Only `/n8-verify` does that.
+
+### `/n8-workflow`
+`/n8-workflow M1` · `/n8-workflow M1,M2` · `/n8-workflow *`
+
+**For:** building and verifying multiple milestones end to end, unattended.
+
+**What happens:**
+- For each milestone:
+  1. Runs `/n8-exec` to build it
+  2. Clears context to save tokens
+  3. Runs `/n8-verify` to check it
+  4. If verification finds bugs and retries remain: loops back to exec, which picks up the open bugs only
+  5. Repeats until verification passes or max retries exhausted
+  6. Clears context and moves to the next milestone
+
+**Flags:**
+- `--max-retries=N` — Number of retry cycles per milestone (default 5)
+- `--no-auto` — Skip automatic retry loops; run exec+verify once per milestone and return for user decision
+- `--no-clear` — Disable automatic context clearing between phases
+
+**Example:** `/n8-workflow M0,M1,M2` runs a three-milestone build with automatic fixing and clearing, unattended. For a quick pilot: `/n8-workflow M0 --no-auto --no-clear`.
+
+**Good to know:**
+- This is the recommended way to build multiple milestones in one session; it avoids token bloat from accumulating context.
+- Each milestone runs complete exec→verify cycles before moving on, so bugs are fixed and verified before continuing.
+- After `/n8-workflow` completes, the milestone(s) that passed are closed and ready for `/n8-release`.
 
 ### `/n8-verify`
 **For:** a skeptical check that the milestone really does what was asked.
