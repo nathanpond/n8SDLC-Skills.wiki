@@ -16,7 +16,7 @@ You describe what you want. It then:
 
 ---
 
-## Where things stand (v0.8.0)
+## Where things stand (v0.9.0)
 
 **What's proven**
 - The full pipeline (plan → build → check → audit → release) has run end to end.
@@ -35,7 +35,8 @@ You describe what you want. It then:
 
 | Version | What changed |
 |---|---|
-| **0.8.0** | `/n8-workflow` orchestrates multi-milestone exec→verify→retry loops with automatic context clearing. Solves token bloat in large autonomous builds. Exec and verify now suggest clearing between phases. |
+| **0.9.0** | Fixes from eight field reports. `/n8-workflow` stops retrying when a milestone is blocked on you or stops making progress. `/n8-verify` re-checks stories whose code changed and verifies the commit that actually ships. `/n8-exec`'s CI wait adapts to slow CI, and its merge handles held PRs and stray issue links. Optional pipelined test runs (`exec.full_suite`). |
+| 0.8.0 | `/n8-workflow` orchestrates multi-milestone exec→verify→retry loops with automatic context clearing. Solves token bloat in large autonomous builds. Exec and verify now suggest clearing between phases. |
 | 0.7.0 | `/n8-subs` shows everything running in the background. `/n8-upgrade` brings projects up to date after a plugin update. Existing projects no longer rebuild CI they already have. `/n8-roadmap` asks one topic at a time. A regression test suite started. |
 | 0.6.0 | Builds look up current versions of third-party tools instead of writing them from memory. |
 | 0.5.0 | Every command ends with one clear `➡ Next:` line. |

@@ -152,7 +152,7 @@ All 18 commands, in the order you'd normally use them. Type them into Claude Cod
   2. Clears context to save tokens
   3. Runs `/n8-verify` to check it
   4. If verification finds bugs and retries remain: loops back to exec, which picks up the open bugs only
-  5. Repeats until verification passes or max retries exhausted
+  5. Repeats until verification passes, max retries are exhausted, or nothing more can change: every open bug waits on you (`blocked` / `needs-owner-action`), or a round made no new commit
   6. Clears context and moves to the next milestone
 
 **Flags:**
@@ -166,6 +166,8 @@ All 18 commands, in the order you'd normally use them. Type them into Claude Cod
 - This is the recommended way to build multiple milestones in one session; it avoids token bloat from accumulating context.
 - Each milestone runs complete exec→verify cycles before moving on, so bugs are fixed and verified before continuing.
 - After `/n8-workflow` completes, the milestone(s) that passed are closed and ready for `/n8-release`.
+- Each milestone ends as **passed**, **blocked on owner** (with the issues and the decision each needs), **stalled**, or **failed after N retries**. A blocked milestone's next step is your decision, not a re-run.
+- It never stops to ask mid-run: it carries on to the next milestone and reports everything at the end.
 
 ### `/n8-verify`
 **For:** a skeptical check that the milestone really does what was asked.
